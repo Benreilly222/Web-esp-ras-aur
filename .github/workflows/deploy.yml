@@ -1,0 +1,58 @@
+name: Extract zip and deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ['*.zip']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract zip file(s)
+        run: |
+          rm -rf _site _x
+          mkdir _x
+          for z in ./*.zip; do unzip -o "$z" -d _x; done; rm -rf _x/__MACOSX
+          # zip-il oru folder mathram aanenkil athinte ullil ninnu edukkuka
+          if [ "$(find _x -mindepth 1 -maxdepth 1 | wc -l)" = "1" ] && [ -d "$(find _x -mindepth 1 -maxdepth 1)" ]; then
+            mv "$(find _x -mindepth 1 -maxdepth 1)" _site
+          else
+            mv _x _site
+          fi
+          rm -rf _x
+          touch _site/.nojekyll
+
+      - name: Copy extracted files to repo root and commit
+        run: |
+          cp -a _site/. .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- . ':!_site'
+          git commit -m "Extract zip to repo root" || echo "Nothing to commit"
+          git push
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
+        
