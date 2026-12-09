@@ -1,0 +1,40 @@
+name: Extract zip to repo root
+
+on:
+  push:
+    branches: [main]
+    paths: ['*.zip']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract zip file(s)
+        run: |
+          rm -rf _site _x
+          mkdir _x
+          for z in ./*.zip; do unzip -o "$z" -d _x; done; rm -rf _x/__MACOSX
+          # zip-il oru folder mathram aanenkil athinte ullil ninnu edukkuka
+          if [ "$(find _x -mindepth 1 -maxdepth 1 | wc -l)" = "1" ] && [ -d "$(find _x -mindepth 1 -maxdepth 1)" ]; then
+            mv "$(find _x -mindepth 1 -maxdepth 1)" _site
+          else
+            mv _x _site
+          fi
+          rm -rf _x
+          touch _site/.nojekyll
+
+      - name: Copy extracted files to repo root and commit
+        run: |
+          cp -a _site/. .
+          rm -rf _site
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Extract zip to repo root" || echo "Nothing to commit"
+          git push
